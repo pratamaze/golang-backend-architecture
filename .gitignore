@@ -34,3 +34,6 @@ go.work.sum
 # Editor/IDE
 .idea/
 .vscode/
+
+# Operating system files
+.DS_Store

@@ -7,7 +7,7 @@
 | `entity` | `apperror` |
 | `model` | nothing |
 | `model/converter` | `entity`, `model` |
-| `usecase` | `entity`, `model`, `model/converter`, `apperror`, validator |
+| `usecase` | `entity`, `model`, `model/converter`, `apperror`, validator, google/uuid |
 | `repository` | `entity`, `apperror`, GORM |
 | `gateway/*` | `model`, `apperror`, client libraries |
 | `delivery/http` | `usecase`, `model`, `apperror`, Gin |

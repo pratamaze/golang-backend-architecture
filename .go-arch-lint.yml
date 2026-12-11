@@ -1,0 +1,109 @@
+version: 3
+workdir: .
+
+allow:
+  depOnAnyVendor: true
+  deepScan: false
+
+components:
+  cmd_api:
+    in: cmd/api
+  cmd_worker:
+    in: cmd/worker
+  config:
+    in: internal/config
+  delivery_http:
+    in: internal/delivery/http
+  delivery_http_middleware:
+    in: internal/delivery/http/middleware
+  delivery_http_route:
+    in: internal/delivery/http/route
+  delivery_messaging:
+    in: internal/delivery/messaging
+  usecase:
+    in: internal/usecase
+  repository:
+    in: internal/repository
+  gateway_cache:
+    in: internal/gateway/cache
+  gateway_messaging:
+    in: internal/gateway/messaging
+  model_converter:
+    in: internal/model/converter
+  model:
+    in: internal/model
+  entity:
+    in: internal/entity
+  apperror:
+    in: internal/apperror
+  integration_test:
+    in: test
+
+deps:
+  cmd_api:
+    mayDependOn:
+      - config
+  cmd_worker:
+    mayDependOn:
+      - config
+      - delivery_messaging
+  config:
+    mayDependOn:
+      - config
+      - delivery_http
+      - delivery_http_middleware
+      - delivery_http_route
+      - gateway_cache
+      - gateway_messaging
+      - repository
+      - usecase
+    anyVendorDeps: true
+  delivery_http:
+    mayDependOn:
+      - apperror
+      - model
+      - usecase
+  delivery_http_middleware:
+    mayDependOn:
+      - delivery_http
+      - apperror
+  delivery_http_route:
+    mayDependOn:
+      - delivery_http
+      - delivery_http_middleware
+  delivery_messaging:
+    mayDependOn:
+      - usecase
+      - model
+      - apperror
+  usecase:
+    mayDependOn:
+      - entity
+      - model
+      - model_converter
+      - apperror
+  repository:
+    mayDependOn:
+      - entity
+      - apperror
+  gateway_cache:
+    mayDependOn:
+      - model
+      - apperror
+  gateway_messaging:
+    mayDependOn:
+      - model
+      - apperror
+  model_converter:
+    mayDependOn:
+      - entity
+      - model
+  model:
+    anyVendorDeps: true
+  entity:
+    mayDependOn:
+      - apperror
+  apperror:
+    anyVendorDeps: true
+  integration_test:
+    anyProjectDeps: true
