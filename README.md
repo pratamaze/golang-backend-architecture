@@ -1,28 +1,22 @@
-# Golang Clean Architecture Template
+# Golang Backend Architecture Template
 
 ## Description
 
 A clean architecture template for Golang backend services, for small or large projects.
 It includes an example feature (`article`, `author`). Replace it with your own.
 
-**Core rule: `usecase` and `entity` never import Gin, GORM, Kafka or Redis.**
+**Core rule: business logic (`usecase` and `entity`) is independent of frameworks and infrastructure. Gin, GORM, Kafka, and Redis are used only in the outer layers.**
 
 ## Quick Start
 
-Requires Go, Docker and the `migrate` CLI with the PostgreSQL driver:
+Requires Go, Docker, and Make. Add `$(go env GOPATH)/bin` to your `PATH`.
 
 ```shell
-go install -tags 'postgres' github.com/golang-migrate/migrate/v4/cmd/migrate@latest
-```
-
-Then, in bash:
-
-```shell
+make install-tools       # once: migrate and linters
 cp .env.example .env
-set -a; source .env; set +a
-docker compose up -d --wait      # PostgreSQL
-migrate -database "$DATABASE_URL" -path db/migrations up
-go run ./cmd/api
+make up                  # PostgreSQL
+make migrate-up
+make run
 ```
 
 ## Architecture
@@ -43,8 +37,8 @@ Dotted lines are optional.
 1. An external system sends a request (HTTP or messaging)
 2. The Delivery creates a Model from the request data
 3. The Delivery calls the Use Case with the Model
-4. The Use Case validates the Model and creates an Entity
-5. The Use Case calls the Repository with the Entity
+4. The Use Case validates the Model and applies business rules
+5. The Use Case calls the Repository with an Entity
 6. The Repository performs the database operation
 7. The Use Case calls a Gateway if needed (cache, event)
 8. The Use Case returns a Model, and the Delivery sends the response
@@ -53,20 +47,15 @@ The Use Case reaches the Repository and Gateway through interfaces.
 
 ## Tech Stack
 
-- Golang : https://github.com/golang/go
-- PostgreSQL (Database) : https://github.com/postgres/postgres
-- Apache Kafka (optional) : https://github.com/apache/kafka
-- Redis (optional) : https://github.com/redis/redis
-
-## Framework & Library
-
-- Gin (HTTP Framework) : https://github.com/gin-gonic/gin
-- GORM (ORM) : https://github.com/go-gorm/gorm
-- Golang Migrate (Database Migration) : https://github.com/golang-migrate/migrate
-- Go Playground Validator (Validation) : https://github.com/go-playground/validator
-- log/slog (Logger) : https://pkg.go.dev/log/slog
-- kafka-go (Kafka Client) : https://github.com/segmentio/kafka-go
-- go-redis (Redis Client) : https://github.com/redis/go-redis
+- [Go](https://github.com/golang/go)
+- [PostgreSQL](https://github.com/postgres/postgres)
+- [Gin](https://github.com/gin-gonic/gin) (HTTP framework)
+- [GORM](https://github.com/go-gorm/gorm) (ORM)
+- [golang-migrate](https://github.com/golang-migrate/migrate) (database migration)
+- [validator](https://github.com/go-playground/validator) (validation)
+- [log/slog](https://pkg.go.dev/log/slog) (logger)
+- [Apache Kafka](https://github.com/apache/kafka) with [kafka-go](https://github.com/segmentio/kafka-go) (optional)
+- [Redis](https://github.com/redis/redis) with [go-redis](https://github.com/redis/go-redis) (optional)
 
 ## Project Structure
 
@@ -108,7 +97,7 @@ The Use Case reaches the Repository and Gateway through interfaces.
 │   ├── entity/
 │   │   ├── article_entity.go
 │   │   └── author_entity.go
-│   ├── gateway/                       # optional
+│   ├── gateway/
 │   │   ├── cache/
 │   │   │   ├── noop_cache.go
 │   │   │   └── redis_cache.go
@@ -139,99 +128,72 @@ The Use Case reaches the Repository and Gateway through interfaces.
 │   └── helper_test.go
 ├── .env.example
 ├── .gitignore
+├── .go-arch-lint.yml                  # architecture rules
 ├── .github/workflows/ci.yml           # tests and lint
 ├── docker-compose.yml
-├── Dockerfile                         # container image
-├── Makefile                           # command shortcuts
+├── Dockerfile
+├── Makefile
+├── go.mod
 ├── LICENSE
 └── README.md
 ```
 
-## Rules
-
-- `usecase` owns the interfaces. `repository` and `gateway` implement them.
-- GORM tags live in `repository/*_record.go`, never in `entity`.
-- Every query, including `Raw` and `Exec`, goes through `Conn(ctx, db)`. Using `db` directly escapes the transaction.
-- Publish events and invalidate cache after the transaction commits.
-- Do not use GORM `AutoMigrate` in production.
-
-Full rules (dependencies, transactions, events, cache, production checklist): [docs/architecture.md](docs/architecture.md).
-
-## Adding a Feature
-
-Create a migration, then follow the `article_*` files:
-entity → model → converter → record → repository → use case → controller → route.
-Wire it in `config/app.go`.
-
-`author` has no controller: it is only used by `article`. Add one when you need its endpoints.
-
 ## Configuration
 
-All configuration comes from environment variables. See `.env.example`.
+All settings are in `.env`, used by both Docker Compose and the Makefile. See `.env.example`.
 
-```shell
-cp .env.example .env
-set -a; source .env; set +a     # load into the current shell
-```
+- Write values without quotes, because Make keeps quotes as part of the value.
+- `DATABASE_URL` must match `DB_USER`, `DB_PASSWORD`, `DB_NAME`, and `DB_PORT`.
 
-Quote values that contain spaces or `&`.
+## Commands
 
-## API Spec
+| Command | Description |
+|---|---|
+| `make up` | Start PostgreSQL |
+| `make up-all` | Start PostgreSQL, Kafka, and Redis |
+| `make down` | Stop containers |
+| `make migrate-up` | Apply all migrations |
+| `make migrate-down` | Roll back one migration |
+| `make run` | Run the API |
+| `make worker` | Run the Kafka worker |
+| `make test` | Run unit tests |
+| `make test-integration` | Run integration tests (needs a migrated database) |
+| `make lint` | Check formatting, code, and architecture |
 
-All API specs are in the `api` folder.
-
-## Database Migration
-
-All migrations are in the `db/migrations` folder.
-
-### Create Migration
+Create a new migration:
 
 ```shell
 migrate create -ext sql -dir db/migrations -seq create_table_xxx
 ```
 
-### Run Migration
+## Kafka and Redis (optional)
 
-```shell
-migrate -database "$DATABASE_URL" -path db/migrations up
-```
+> Experimental: not yet fully tested.
 
-## Run Application
+Both are disabled by default. Set `KAFKA_ENABLED=true` or `REDIS_ENABLED=true` in `.env`, then run `make up-all`.
+The worker requires Kafka.
 
-### Start dependencies
+## Adding a Feature
 
-```shell
-docker compose up -d                                    # PostgreSQL
-docker compose --profile kafka --profile redis up -d    # with Kafka and Redis
-```
+1. Create a migration.
+2. Follow the `article_*` files: entity → model → converter → record → repository → use case → controller → route.
+3. Wire it in `config/app.go`.
 
-### Run unit test
+`author` has no controller because only `article` uses it.
 
-```shell
-go test -v ./internal/...
-```
+## Rules
 
-### Run integration test
+- `usecase` owns the interfaces. `repository` and `gateway` implement them.
+- GORM tags belong in `repository/*_record.go`.
+- All queries go through `Conn(ctx, db)` so they join the active transaction.
+- Publish events and invalidate cache after the transaction commits.
+- Change the database schema through migration files.
 
-Start PostgreSQL and run the migrations first. Integration test files must start with `//go:build integration`.
+Full rules: [docs/architecture.md](docs/architecture.md).
 
-```shell
-go test -v -tags=integration ./test/...
-```
+## API Spec
 
-### Run web server
-
-```shell
-go run ./cmd/api
-```
-
-### Run worker
-
-Requires `KAFKA_ENABLED=true`.
-
-```shell
-go run ./cmd/worker
-```
+See [api/openapi.yaml](api/openapi.yaml).
 
 ## License
 
