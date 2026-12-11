@@ -71,4 +71,4 @@ jobs:
         run: golangci-lint run ./...
 
       - name: Architecture lint
-        run: go-arch-lint check --config .go-arch-lint.yml
+        run: go-arch-lint check --arch-file .go-arch-lint.yml
